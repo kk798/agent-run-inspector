@@ -1,59 +1,48 @@
-import type { ModelName, ToolSpec } from '../types';
+import { z } from 'zod';
+import type { ModelName } from '../types';
 
-/** Tool contracts the (fictional) agents are allowed to call. The schema detector validates every call against these. */
-export const TOOLS: Record<string, ToolSpec> = {
-  read_file: {
-    name: 'read_file',
-    description: 'Read a file from the workspace.',
-    params: { path: { type: 'string' } },
-    required: ['path'],
-  },
-  search_code: {
-    name: 'search_code',
-    description: 'Search the repository for a string.',
-    params: { query: { type: 'string' }, path: { type: 'string' } },
-    required: ['query'],
-  },
-  edit_file: {
-    name: 'edit_file',
-    description: 'Replace one exact string in a file.',
-    params: { path: { type: 'string' }, old: { type: 'string' }, new: { type: 'string' } },
-    required: ['path', 'old', 'new'],
-  },
-  run_tests: {
-    name: 'run_tests',
-    description: 'Run the test suite, optionally for one target.',
-    params: { target: { type: 'string' } },
-    required: [],
-  },
-  search_kb: {
-    name: 'search_kb',
-    description: 'Search the help-center knowledge base.',
-    params: { query: { type: 'string' }, limit: { type: 'number' } },
-    required: ['query'],
-  },
-  lookup_order: {
-    name: 'lookup_order',
-    description: 'Fetch an order by id.',
-    params: { order_id: { type: 'string' } },
-    required: ['order_id'],
-  },
-  issue_refund: {
-    name: 'issue_refund',
-    description: 'Refund all or part of an order.',
-    params: {
-      order_id: { type: 'string' },
-      amount: { type: 'number' },
-      reason: { type: 'string', enum: ['damaged', 'late', 'other'] },
-    },
-    required: ['order_id', 'amount', 'reason'],
-  },
-  escalate: {
-    name: 'escalate',
-    description: 'Hand the ticket to a human team.',
-    params: { team: { type: 'string', enum: ['billing', 'tech', 'trust'] }, summary: { type: 'string' } },
-    required: ['team', 'summary'],
-  },
+/**
+ * Tool contracts the (fictional) agents may call, as Zod schemas. `strictObject` rejects unknown fields, so the
+ * schema detector catches hallucinated parameters as well as wrong types, bad enum values and missing fields.
+ */
+export interface ToolDef {
+  name: string;
+  description: string;
+  schema: z.ZodObject;
+}
+
+const tool = (name: string, description: string, shape: z.ZodRawShape): ToolDef => ({
+  name,
+  description,
+  schema: z.strictObject(shape),
+});
+
+export const TOOLS: Record<string, ToolDef> = {
+  read_file: tool('read_file', 'Read a file from the workspace.', { path: z.string() }),
+  search_code: tool('search_code', 'Search the repository for a string.', {
+    query: z.string(),
+    path: z.string().optional(),
+  }),
+  edit_file: tool('edit_file', 'Replace one exact string in a file.', {
+    path: z.string(),
+    old: z.string(),
+    new: z.string(),
+  }),
+  run_tests: tool('run_tests', 'Run the test suite, optionally for one target.', { target: z.string().optional() }),
+  search_kb: tool('search_kb', 'Search the help-center knowledge base.', {
+    query: z.string(),
+    limit: z.number().int().positive().optional(),
+  }),
+  lookup_order: tool('lookup_order', 'Fetch an order by id.', { order_id: z.string() }),
+  issue_refund: tool('issue_refund', 'Refund all or part of an order.', {
+    order_id: z.string(),
+    amount: z.number().positive(),
+    reason: z.enum(['damaged', 'late', 'other']),
+  }),
+  escalate: tool('escalate', 'Hand the ticket to a human team.', {
+    team: z.enum(['billing', 'tech', 'trust']),
+    summary: z.string(),
+  }),
 };
 
 /** USD per million tokens (fictional models, realistic shape). */

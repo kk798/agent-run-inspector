@@ -2,8 +2,8 @@
  * Failure detectors. Each one reads only the recorded run (steps, context, tool contracts) and returns issues that
  * point at the step a reviewer should open first. None of them trust the harness outcome or any label.
  */
-import { PRICING, TOOLS } from '../data/tools';
-import type { Issue, QuoteCheck, Run, RunMetrics, Step, ToolSpec } from '../types';
+import { PRICING, TOOLS, type ToolDef } from '../data/tools';
+import type { Issue, QuoteCheck, Run, RunMetrics, Step } from '../types';
 import { callSignature, normalizeForMatch } from './normalize';
 
 const MODEL_KINDS = new Set<Step['kind']>(['plan', 'thought', 'tool_call', 'handoff', 'final', 'error']);
@@ -54,25 +54,29 @@ export function detectLoops(run: Run): Issue[] {
 
 // ---------- schema ----------
 
-export function validateArgs(spec: ToolSpec | undefined, args: Record<string, unknown> | undefined): string[] {
-  if (!spec) return ['unknown tool'];
-  const errors: string[] = [];
+/**
+ * Validates a call against the tool's Zod schema and turns Zod issues into reviewer-friendly sentences
+ * ("missing required", "unknown field", wrong type, invalid enum value).
+ */
+export function validateArgs(tool: ToolDef | undefined, args: Record<string, unknown> | undefined): string[] {
+  if (!tool) return ['unknown tool'];
   const given = args ?? {};
-  for (const name of spec.required) {
-    if (!(name in given)) errors.push(`missing required "${name}"`);
-  }
-  for (const [name, value] of Object.entries(given)) {
-    const param = spec.params[name];
-    if (!param) {
-      errors.push(`unknown field "${name}"`);
-      continue;
-    }
-    if (typeof value !== param.type) {
-      errors.push(`"${name}" should be ${param.type}, got ${value === null ? 'null' : typeof value}`);
-      continue;
-    }
-    if (param.enum && !param.enum.includes(String(value))) {
-      errors.push(`"${name}" must be one of ${param.enum.join(', ')}; got "${String(value)}"`);
+  const parsed = tool.schema.safeParse(given);
+  if (parsed.success) return [];
+  const errors: string[] = [];
+  for (const issue of parsed.error.issues) {
+    const key = String(issue.path[0] ?? '');
+    if (issue.code === 'unrecognized_keys') {
+      for (const k of issue.keys) errors.push(`unknown field "${k}"`);
+    } else if (issue.code === 'invalid_type' && key && !(key in given)) {
+      errors.push(`missing required "${key}"`);
+    } else if (issue.code === 'invalid_type' && key) {
+      const value = given[key];
+      errors.push(`"${key}" should be ${issue.expected}, got ${value === null ? 'null' : typeof value}`);
+    } else if (issue.code === 'invalid_value' && key) {
+      errors.push(`"${key}" must be one of ${issue.values.map(String).join(', ')}; got "${String(given[key])}"`);
+    } else {
+      errors.push(key ? `"${key}": ${issue.message}` : issue.message);
     }
   }
   return errors;

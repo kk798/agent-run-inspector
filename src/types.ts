@@ -45,20 +45,6 @@ export interface Run {
   steps: Step[];
 }
 
-export type ParamType = 'string' | 'number' | 'boolean';
-
-export interface ParamSpec {
-  type: ParamType;
-  enum?: readonly string[];
-}
-
-export interface ToolSpec {
-  name: string;
-  description: string;
-  params: Record<string, ParamSpec>;
-  required: readonly string[];
-}
-
 export type IssueKind =
   | 'loop'
   | 'schema'
