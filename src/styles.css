@@ -1042,3 +1042,29 @@ meter {
 .contract pre {
   margin-top: 6px;
 }
+
+/* grid/flex children must be allowed to shrink below their content width */
+.layout > *,
+.detail,
+.timeline-split > *,
+.panel {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .topbar {
+    gap: 12px;
+    padding: 10px 14px;
+  }
+  .tabs {
+    overflow-x: auto;
+  }
+  .filter-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filter-row label:last-child {
+    grid-column: span 2;
+  }
+}

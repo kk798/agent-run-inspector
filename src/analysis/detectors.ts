@@ -253,7 +253,7 @@ export function detectCostAnomaly(run: Run, baseline: number | undefined, metric
       id: `${run.id}:cost`,
       kind: 'cost_anomaly',
       severity: 'medium',
-      title: `Context bloat: prompts ${ratio.toFixed(0)}× the ${run.agent} median`,
+      title: `Prompts ${ratio.toFixed(0)}× larger than the ${run.agent} median`,
       detail: `Average prompt of ${fmt(perCall)} tokens per model call vs a ${fmt(baseline)} median; this run cost $${metrics.costUsd.toFixed(2)}.${
         biggest ? ` Largest single addition: ${fmt(biggest.tokensIn)} tokens from ${biggest.tool ?? 'a tool'} at step ${biggest.index}.` : ''
       }`,

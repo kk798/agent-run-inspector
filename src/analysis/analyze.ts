@@ -88,7 +88,7 @@ function buildRubric(run: Run, issues: Issue[], quoteChecks: Analysis['quoteChec
     id: 'cost',
     label: 'Cost within normal range for this agent',
     pass: cost.length === 0,
-    detail: cost.length === 0 ? 'Cost per model call is normal.' : (cost[0] as Issue).title,
+    detail: cost.length === 0 ? 'Prompt size per model call is normal.' : (cost[0] as Issue).title,
     stepIndex: firstStep(cost),
   });
 

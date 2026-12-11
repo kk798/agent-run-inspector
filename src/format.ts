@@ -72,7 +72,7 @@ const clean = (line: string) => line.replace(/^[=\-\s]+|[=\-\s]+$/g, '');
  * what a reviewer scans for; everything else by its first meaningful line.
  */
 export function summarize(text: string, opts: { preferLast?: boolean; max?: number } = {}): string {
-  const lines = text.split('\n').map(clean).filter((l) => l.length > 0);
+  const lines = text.split('\n').map(clean).filter((l) => /[\p{L}\p{N}]/u.test(l));
   const line = (opts.preferLast ? lines[lines.length - 1] : lines[0]) ?? '';
   const max = opts.max ?? 160;
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
