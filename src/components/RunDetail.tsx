@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useCallback, type KeyboardEvent } from 'react';
 import { formatCost, formatDate, formatDuration, formatTokens } from '../format';
 import type { Tab } from '../hooks/useHashRoute';
 import type { Analysis, Decision, DisplayStatus, Review, Run } from '../types';
@@ -30,7 +30,7 @@ const TABS: Array<[Tab, string]> = [
 
 export function RunDetail({ run, analysis, status, review, tab, step, onNavigate, onDecide, onClearReview, onBack }: RunDetailProps) {
   const m = analysis.metrics;
-  const goTo = (index: number) => onNavigate('timeline', index);
+  const goTo = useCallback((index: number) => onNavigate('timeline', index), [onNavigate]);
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = TABS.findIndex(([t]) => t === tab);

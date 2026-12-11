@@ -68,22 +68,25 @@ export function VirtualList<T>({
     // `viewport` is read but deliberately not a dependency: re-centring on resize would fight the user's scrolling.
   }, [scrollToIndex, rowHeight]);
 
+  // Stable style objects per row index let memoised rows skip re-rendering while they stay in the window.
+  const styles = useRef<{ rowHeight: number; cache: Map<number, CSSProperties> }>({ rowHeight, cache: new Map() });
+  if (styles.current.rowHeight !== rowHeight) styles.current = { rowHeight, cache: new Map() };
+  const styleFor = (i: number): CSSProperties => {
+    let style = styles.current.cache.get(i);
+    if (!style) {
+      style = { position: 'absolute', top: 0, left: 0, right: 0, height: rowHeight, transform: `translateY(${i * rowHeight}px)` };
+      styles.current.cache.set(i, style);
+    }
+    return style;
+  };
+
   const total = items.length;
   const start = virtualize ? Math.max(0, Math.floor(scrollTop / rowHeight) - overscan) : 0;
   const end = virtualize ? Math.min(total, Math.ceil((scrollTop + viewport) / rowHeight) + overscan) : total;
 
   const rows: ReactNode[] = [];
   for (let i = start; i < end; i++) {
-    rows.push(
-      renderRow(items[i] as T, i, {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: rowHeight,
-        transform: `translateY(${i * rowHeight}px)`,
-      }),
-    );
+    rows.push(renderRow(items[i] as T, i, styleFor(i)));
   }
 
   return (

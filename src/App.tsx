@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { analyzeRuns } from './analysis/analyze';
 import { RunDetail } from './components/RunDetail';
 import { RunList, type RunListHandle } from './components/RunList';
 import { generateRuns } from './data/generate';
-import { useHashRoute } from './hooks/useHashRoute';
+import { useHashRoute, type Tab } from './hooks/useHashRoute';
 import { useReviews } from './hooks/useReviews';
 import { PERF_MODE, perfStart } from './perf';
 import { displayStatus } from './runFilters';
@@ -25,6 +25,12 @@ export default function App({ runs: injected }: AppProps) {
 
   const run = route.runId ? runs.find((r) => r.id === route.runId) : undefined;
   const analysis = run ? analyses.get(run.id) : undefined;
+
+  const runId = run?.id ?? null;
+  const onNavigate = useCallback(
+    (tab: Tab, step: number) => navigate({ runId, tab, step }, { replace: true }),
+    [navigate, runId],
+  );
 
   const needsReview = useMemo(
     () => [...analyses.values()].filter((a) => displayStatus(a, reviews) === 'needs_review').length,
@@ -98,7 +104,7 @@ export default function App({ runs: injected }: AppProps) {
               review={reviews[run.id]}
               tab={route.tab}
               step={Math.min(route.step ?? 0, run.steps.length - 1)}
-              onNavigate={(tab, step) => navigate({ runId: run.id, tab, step }, { replace: true })}
+              onNavigate={onNavigate}
               onDecide={(decision, reason) => decide(run.id, decision, reason)}
               onClearReview={() => clear(run.id)}
               onBack={() => navigate({ runId: null, tab: 'timeline', step: null })}
