@@ -1,0 +1,124 @@
+/** Core data model for recorded agent runs. Everything the UI shows is derived from these shapes. */
+
+export type StepKind = 'plan' | 'thought' | 'tool_call' | 'tool_result' | 'error' | 'handoff' | 'final';
+
+export interface Step {
+  /** Position in the run, 0-based. */
+  index: number;
+  kind: StepKind;
+  /** Milliseconds since the run started. */
+  t: number;
+  text: string;
+  /** For tool_call / tool_result: the tool involved. */
+  tool?: string;
+  /** For tool_call: the arguments the agent sent. */
+  args?: Record<string, unknown>;
+  /** Pairs a tool_result with its tool_call. */
+  callId?: string;
+  tokensIn: number;
+  tokensOut: number;
+  /** For final steps: verbatim quotes the agent cites as evidence for its claims. */
+  quotes?: string[];
+  /** For handoff steps: the agent's self-reported confidence (0..1). */
+  confidence?: number;
+}
+
+export interface ContextDoc {
+  name: string;
+  content: string;
+}
+
+export type AgentName = 'code-fixer' | 'support-triage';
+export type ModelName = 'orion-large' | 'orion-mini';
+
+/** What the harness recorded when the run ended. Detectors may still disagree with it. */
+export type Outcome = 'success' | 'failure' | 'handoff';
+
+export interface Run {
+  id: string;
+  agent: AgentName;
+  model: ModelName;
+  task: string;
+  startedAt: string;
+  outcome: Outcome;
+  context: ContextDoc[];
+  steps: Step[];
+}
+
+export type ParamType = 'string' | 'number' | 'boolean';
+
+export interface ParamSpec {
+  type: ParamType;
+  enum?: readonly string[];
+}
+
+export interface ToolSpec {
+  name: string;
+  description: string;
+  params: Record<string, ParamSpec>;
+  required: readonly string[];
+}
+
+export type IssueKind =
+  | 'loop'
+  | 'schema'
+  | 'phantom_quote'
+  | 'context_leak'
+  | 'cost_anomaly'
+  | 'low_confidence';
+
+export type Severity = 'high' | 'medium' | 'low';
+
+export interface Issue {
+  id: string;
+  kind: IssueKind;
+  severity: Severity;
+  title: string;
+  detail: string;
+  /** The step a reviewer should look at first. */
+  stepIndex: number;
+}
+
+export interface QuoteCheck {
+  quote: string;
+  verified: boolean;
+  /** Step whose output contains the quote, when verified. */
+  sourceStep?: number;
+}
+
+export interface RunMetrics {
+  steps: number;
+  toolCalls: number;
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number;
+  durationMs: number;
+}
+
+export type AutoStatus = 'passed' | 'failed' | 'needs_review';
+export type Decision = 'approved' | 'rejected';
+export type DisplayStatus = AutoStatus | Decision;
+
+export interface RubricCheck {
+  id: string;
+  label: string;
+  pass: boolean;
+  detail: string;
+  stepIndex?: number;
+}
+
+export interface Analysis {
+  runId: string;
+  issues: Issue[];
+  quoteChecks: QuoteCheck[];
+  metrics: RunMetrics;
+  status: AutoStatus;
+  rubric: RubricCheck[];
+  issuesByStep: Map<number, Issue[]>;
+}
+
+export interface Review {
+  decision: Decision;
+  reason: string;
+  at: string;
+}
