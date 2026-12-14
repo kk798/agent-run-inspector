@@ -37,10 +37,11 @@ export function ImportButton({ onFiles }: ImportButtonProps) {
       <button type="button" className="btn small import-btn" onClick={() => input.current?.click()}>
         Import Claude Code session
       </button>
+      {/* No `accept` filter: Windows has no registered type for .jsonl, so Chrome's picker hid those files.
+          The parser checks the content instead and explains when a file is not a session. */}
       <input
         ref={input}
         type="file"
-        accept=".jsonl,.json,application/json"
         multiple
         hidden
         aria-label="Claude Code session files"
