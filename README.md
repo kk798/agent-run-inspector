@@ -110,6 +110,27 @@ Stack: Vite, React 19, TypeScript (strict, `noUncheckedIndexedAccess`), Zod, Vit
 CSS with design tokens and `prefers-color-scheme`. CI runs typecheck, tests and build on every push
 (`.github/workflows/ci.yml`).
 
+## Inspect your own Claude Code sessions
+
+Click **Import Claude Code session** (or drop a file on the window) and pick a session log from
+`~/.claude/projects/<project>/<session>.jsonl`. On Windows with WSL the folder is reachable at
+`\\wsl.localhost\<distro>\home\<you>\.claude\projects`. The session opens as a run with every prompt, thought,
+tool call and tool result on the timeline, plus tokens and an estimated cost.
+
+- **Private by design.** Files are parsed in the browser and kept in memory only; nothing is uploaded or saved.
+  `*.jsonl` is git-ignored so a real session can't be committed by accident (the test fixture is made up).
+- **Tolerant parser** (`src/import/claudeCode.ts`). The log format is internal to Claude Code and changes between
+  versions, so unknown line and block types are skipped and reported as warnings instead of failing the import.
+- **Usage counted once.** One API response is written as several lines that repeat the same message id and usage;
+  usage is aggregated per message id and attached once. Cache reads and writes are priced separately for the cost
+  estimate.
+- **Active time, not wall-clock time.** Sessions are often resumed days later; gaps over 5 minutes are compressed.
+- **Detector changes from real use.** A new *repeated failure* detector flags the same call failing again with
+  identical arguments (the "re-run it and hope" pattern). Running the importer on a real session also exposed a false
+  positive: the keyword-based leak detector fired on an ordinary conversation about "rubric-based grading", so it is
+  no longer applied to imported sessions. Tools without a contract in this demo (Bash, Read, Edit, ...) are not
+  schema-checked rather than flagged as unknown.
+
 ## Tradeoffs
 
 - **Fixed row height.** Variable-height rows would need measurement and a position index. Instead, one-line
@@ -124,7 +145,7 @@ CSS with design tokens and `prefers-color-scheme`. CI runs typecheck, tests and 
 
 ## What's next
 
-1. **Phase 2: live runs.** A small real agent running on a free local model (Ollama) that streams its steps into the
+1. **Live sessions.** A small local helper that tails a Claude Code session file and streams new steps to the
    inspector over Server-Sent Events, so the timeline updates while the agent works.
 2. Trace view: a waterfall of tool latency and token use across the run.
 3. Diff view for `edit_file` steps, and replaying a run from any step with different context.

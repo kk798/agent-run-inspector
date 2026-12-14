@@ -53,6 +53,7 @@ export const ISSUE_LABEL: Record<IssueKind, string> = {
   context_leak: 'Context leak',
   cost_anomaly: 'Context bloat',
   low_confidence: 'Low confidence',
+  repeated_failure: 'Repeated failure',
 };
 
 export const STEP_LABEL: Record<StepKind, string> = {
@@ -63,6 +64,7 @@ export const STEP_LABEL: Record<StepKind, string> = {
   error: 'Error',
   handoff: 'Handoff',
   final: 'Final',
+  user: 'User',
 };
 
 const clean = (line: string) => line.replace(/^[=\-\s]+|[=\-\s]+$/g, '');

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ModelName } from '../types';
 
 /**
  * Tool contracts the (fictional) agents may call, as Zod schemas. `strictObject` rejects unknown fields, so the
@@ -46,7 +45,7 @@ export const TOOLS: Record<string, ToolDef> = {
 };
 
 /** USD per million tokens (fictional models, realistic shape). */
-export const PRICING: Record<ModelName, { input: number; output: number }> = {
+export const PRICING: Record<string, { input: number; output: number }> = {
   'orion-large': { input: 3, output: 15 },
   'orion-mini': { input: 0.25, output: 1.25 },
 };

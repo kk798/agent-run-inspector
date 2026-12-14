@@ -52,8 +52,14 @@ export function RunDetail({ run, analysis, status, review, tab, step, onNavigate
           <div>
             <h2 id="run-title">{run.task}</h2>
             <p className="muted">
-              <span className="mono">{run.id}</span> · {run.agent} · {run.model} · {formatDate(run.startedAt)} · harness outcome:{' '}
-              <span className="mono">{run.outcome}</span>
+              <span className="mono">{run.id}</span> · {run.agent} · {run.model} · {formatDate(run.startedAt)} ·{' '}
+              {run.source === 'claude-code' ? (
+                <span className="badge source-badge">Imported session</span>
+              ) : (
+                <>
+                  harness outcome: <span className="mono">{run.outcome}</span>
+                </>
+              )}
             </p>
           </div>
           <StatusBadge status={status} />

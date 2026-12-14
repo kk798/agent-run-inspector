@@ -27,6 +27,7 @@
   --k-error: #dc2626;
   --k-handoff: #c2410c;
   --k-final: #15803d;
+  --k-user: #b45309;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.03);
   --radius: 10px;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
@@ -63,6 +64,7 @@
     --k-error: #f87171;
     --k-handoff: #fb923c;
     --k-final: #4ade80;
+    --k-user: #fbbf24;
     --shadow: none;
     color-scheme: dark;
   }
@@ -711,6 +713,9 @@ select {
 .tl-kind.kind-final {
   color: var(--k-final);
 }
+.tl-kind.kind-user {
+  color: var(--k-user);
+}
 .tl-text {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -981,6 +986,48 @@ meter {
 }
 
 /* ---------- responsive ---------- */
+/* ---------- session import ---------- */
+.import-btn {
+  white-space: nowrap;
+}
+.import-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 18px;
+  font-size: 13px;
+  background: var(--accent-weak);
+  border-bottom: 1px solid var(--border);
+}
+.import-notice.failed {
+  background: color-mix(in srgb, var(--k-error) 12%, var(--panel));
+}
+.import-notice ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 3px dashed var(--accent);
+  pointer-events: none;
+}
+.drop-overlay p {
+  padding: 14px 22px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-weight: 650;
+}
+.source-badge {
+  background: var(--accent-weak);
+  color: var(--accent);
+}
+
 @media (max-width: 1180px) {
   .metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));

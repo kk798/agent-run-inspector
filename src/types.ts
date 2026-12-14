@@ -1,6 +1,7 @@
 /** Core data model for recorded agent runs. Everything the UI shows is derived from these shapes. */
 
-export type StepKind = 'plan' | 'thought' | 'tool_call' | 'tool_result' | 'error' | 'handoff' | 'final';
+/** `user` = a later message from the person driving the agent (imported sessions only). */
+export type StepKind = 'plan' | 'thought' | 'tool_call' | 'tool_result' | 'error' | 'handoff' | 'final' | 'user';
 
 export interface Step {
   /** Position in the run, 0-based. */
@@ -21,6 +22,8 @@ export interface Step {
   quotes?: string[];
   /** For handoff steps: the agent's self-reported confidence (0..1). */
   confidence?: number;
+  /** Estimated USD cost of the model call this step came from, when the source records real usage. */
+  costUsd?: number;
 }
 
 export interface ContextDoc {
@@ -28,8 +31,12 @@ export interface ContextDoc {
   content: string;
 }
 
-export type AgentName = 'code-fixer' | 'support-triage';
-export type ModelName = 'orion-large' | 'orion-mini';
+export type AgentName = 'code-fixer' | 'support-triage' | 'claude-code';
+/** Synthetic runs use the fictional models; imported runs carry the real model id. */
+export type ModelName = 'orion-large' | 'orion-mini' | (string & {});
+
+/** Where a run came from: the seeded generator, or a Claude Code session file the user imported. */
+export type RunSource = 'synthetic' | 'claude-code';
 
 /** What the harness recorded when the run ended. Detectors may still disagree with it. */
 export type Outcome = 'success' | 'failure' | 'handoff';
@@ -43,6 +50,8 @@ export interface Run {
   outcome: Outcome;
   context: ContextDoc[];
   steps: Step[];
+  /** Absent means synthetic. */
+  source?: RunSource;
 }
 
 export type IssueKind =
@@ -51,7 +60,8 @@ export type IssueKind =
   | 'phantom_quote'
   | 'context_leak'
   | 'cost_anomaly'
-  | 'low_confidence';
+  | 'low_confidence'
+  | 'repeated_failure';
 
 export type Severity = 'high' | 'medium' | 'low';
 

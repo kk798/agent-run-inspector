@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeRuns } from './analysis/analyze';
+import { ImportButton, ImportNotice, importFiles, useFileDrop } from './components/ImportSession';
 import { RunDetail } from './components/RunDetail';
 import { RunList, type RunListHandle } from './components/RunList';
 import { generateRuns } from './data/generate';
@@ -17,7 +18,11 @@ interface AppProps {
 const isTyping = (el: Element | null) => !!el && (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable);
 
 export default function App({ runs: injected }: AppProps) {
-  const runs = useMemo(() => injected ?? generateRuns(), [injected]);
+  const base = useMemo(() => injected ?? generateRuns(), [injected]);
+  // Imported sessions live in memory only: they can hold private data, so they are never written to storage.
+  const [imported, setImported] = useState<Run[]>([]);
+  const [notice, setNotice] = useState<{ messages: string[]; failed: boolean }>({ messages: [], failed: false });
+  const runs = useMemo(() => [...imported, ...base], [imported, base]);
   const analyses = useMemo(() => analyzeRuns(runs), [runs]);
   const { reviews, decide, clear } = useReviews();
   const [route, navigate] = useHashRoute();
@@ -31,6 +36,21 @@ export default function App({ runs: injected }: AppProps) {
     (tab: Tab, step: number) => navigate({ runId, tab, step }, { replace: true }),
     [navigate, runId],
   );
+
+  const onFiles = useCallback(
+    async (files: File[]) => {
+      const result = await importFiles(files);
+      setNotice({ messages: result.messages, failed: result.failed });
+      if (result.runs.length === 0) return;
+      setImported((prev) => {
+        const ids = new Set(result.runs.map((r) => r.id));
+        return [...result.runs, ...prev.filter((r) => !ids.has(r.id))];
+      });
+      navigate({ runId: (result.runs[0] as Run).id, tab: 'timeline', step: 0 });
+    },
+    [navigate],
+  );
+  const dragging = useFileDrop(onFiles);
 
   const needsReview = useMemo(
     () => [...analyses.values()].filter((a) => displayStatus(a, reviews) === 'needs_review').length,
@@ -79,11 +99,22 @@ export default function App({ runs: injected }: AppProps) {
         <p className="topbar-stats muted">
           {runs.length} runs · <strong>{needsReview}</strong> need review
         </p>
+        <ImportButton onFiles={onFiles} />
         <p className="topbar-keys muted" aria-label="Keyboard shortcuts">
           <kbd>/</kbd> search <kbd>j</kbd>
           <kbd>k</kbd> move <kbd>Enter</kbd> open <kbd>Esc</kbd> back
         </p>
       </header>
+      <ImportNotice
+        messages={notice.messages}
+        failed={notice.failed}
+        onDismiss={() => setNotice({ messages: [], failed: false })}
+      />
+      {dragging && (
+        <div className="drop-overlay" aria-hidden="true">
+          <p>Drop a Claude Code session (.jsonl) to inspect it</p>
+        </div>
+      )}
       <main className="layout">
         <aside className="runs-pane" aria-label="Run list">
           <RunList
@@ -116,7 +147,13 @@ export default function App({ runs: injected }: AppProps) {
                 Pick a run to see every step the agent took, the issues the detectors found, and the eval checks. Runs that
                 passed but tripped a detector are marked <strong>Needs review</strong> and wait for a human decision.
               </p>
-              <p className="muted small">All data is synthetic, generated from a fixed seed.</p>
+              <p className="muted small">
+                The demo runs are synthetic, generated from a fixed seed. To inspect a real run, use{' '}
+                <strong>Import Claude Code session</strong> or drop a session file here. Sessions live in{' '}
+                <code>~/.claude/projects/&lt;project&gt;/</code> (on Windows with WSL:{' '}
+                <code>\\wsl.localhost\&lt;distro&gt;\home\&lt;you&gt;\.claude\projects</code>). Files are read in your
+                browser only; nothing is uploaded or stored.
+              </p>
             </div>
           )}
         </section>

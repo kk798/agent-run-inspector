@@ -33,7 +33,7 @@ const Row = memo(function Row({
   total: number;
 }) {
   const sev = worst(issues);
-  const label = step.kind === 'tool_call' || step.kind === 'tool_result' ? `${STEP_LABEL[step.kind]} · ${step.tool ?? ''}` : STEP_LABEL[step.kind];
+  const label = step.kind === 'tool_call' || step.kind === 'tool_result' || (step.kind === 'error' && step.tool) ? `${STEP_LABEL[step.kind]} · ${step.tool ?? ''}` : STEP_LABEL[step.kind];
   return (
     <div
       id={`step-${step.index}`}

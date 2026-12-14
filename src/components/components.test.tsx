@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -120,5 +122,31 @@ describe('App', () => {
     const broken = { getItem: () => { throw new Error('blocked'); } };
     expect(loadReviews(broken)).toEqual({});
     expect(loadReviews({ getItem: () => '{not json' })).toEqual({});
+  });
+});
+
+describe('Claude Code session import', () => {
+  const session = readFileSync(resolve(process.cwd(), 'src/import/__fixtures__/sample-session.jsonl'), 'utf8');
+
+  it('imports a session file, opens it and flags the retried failure', async () => {
+    const user = userEvent.setup();
+    render(<App runs={runs} />);
+    await user.upload(screen.getByTestId('import-input'), new File([session], 'sample-session.jsonl', { type: 'application/json' }));
+
+    expect(await screen.findByText(/Imported sample-session\.jsonl \(12 steps\)/)).toBeInTheDocument();
+    expect(within(screen.getByRole('listbox', { name: 'Runs' })).getAllByRole('option')).toHaveLength(runs.length + 1);
+    expect(screen.getByRole('heading', { name: 'Fix zero-padding in date formatter' })).toBeInTheDocument();
+    expect(screen.getByText('Imported session')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Issues/ }));
+    expect(screen.getByText(/Bash failed 2× with the same arguments/)).toBeInTheDocument();
+  });
+
+  it('explains when a file is not a session', async () => {
+    const user = userEvent.setup();
+    render(<App runs={runs} />);
+    await user.upload(screen.getByTestId('import-input'), new File(['hello'], 'notes.jsonl'));
+    expect(await screen.findByText(/notes\.jsonl has no Claude Code messages/)).toBeInTheDocument();
+    expect(within(screen.getByRole('listbox', { name: 'Runs' })).getAllByRole('option')).toHaveLength(runs.length);
   });
 });

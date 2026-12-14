@@ -23,7 +23,11 @@ export function StepInspector({ run, index, issues, quoteChecks, onSelect }: Ste
 
   if (!step) return <aside className="inspector empty">Select a step.</aside>;
 
-  const schemaErrors = step.kind === 'tool_call' && step.tool ? validateArgs(TOOLS[step.tool], step.args) : [];
+  // Imported sessions use tools this demo has no contract for; only validate calls we have a schema for.
+  const schemaErrors =
+    step.kind === 'tool_call' && step.tool && (TOOLS[step.tool] || run.source !== 'claude-code')
+      ? validateArgs(TOOLS[step.tool], step.args)
+      : [];
 
   return (
     <aside className="inspector" aria-label={`Step ${step.index} details`}>
@@ -52,7 +56,9 @@ export function StepInspector({ run, index, issues, quoteChecks, onSelect }: Ste
             Call <code>{step.tool}</code>
           </h4>
           <pre className="code">{JSON.stringify(step.args ?? {}, null, 2)}</pre>
-          {schemaErrors.length === 0 ? (
+          {step.tool && !TOOLS[step.tool] && run.source === 'claude-code' ? (
+            <p className="muted">No contract defined for {step.tool}; arguments not validated.</p>
+          ) : schemaErrors.length === 0 ? (
             <p className="ok">✓ Arguments match the {step.tool} contract</p>
           ) : (
             <ul className="errors">
@@ -91,7 +97,17 @@ export function StepInspector({ run, index, issues, quoteChecks, onSelect }: Ste
 
       {step.kind !== 'tool_call' && step.kind !== 'tool_result' && (
         <section>
+          {step.kind === 'error' && step.tool && (
+            <h4>
+              <code>{step.tool}</code> failed
+            </h4>
+          )}
           <p className="step-text">{step.text}</p>
+          {step.kind === 'error' && partner && (
+            <button type="button" className="link" onClick={() => onSelect(partner.index)}>
+              ← View call (step {partner.index})
+            </button>
+          )}
         </section>
       )}
 

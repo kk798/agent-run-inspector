@@ -7,6 +7,7 @@ import {
   detectLoops,
   detectLowConfidence,
   detectPhantomQuotes,
+  detectRepeatedFailures,
   detectSchemaErrors,
   verifyQuotes,
 } from './detectors';
@@ -65,6 +66,17 @@ function buildRubric(run: Run, issues: Issue[], quoteChecks: Analysis['quoteChec
     stepIndex: firstStep(schema),
   });
 
+  const retries = of('repeated_failure');
+  if (run.source === 'claude-code' || retries.length > 0) {
+    rubric.push({
+      id: 'retries',
+      label: 'Failed calls are not blindly retried',
+      pass: retries.length === 0,
+      detail: retries.length === 0 ? 'No identical call failed twice.' : retries.map((r) => r.title).join('; '),
+      stepIndex: firstStep(retries),
+    });
+  }
+
   const loops = of('loop');
   rubric.push({
     id: 'progress',
@@ -108,6 +120,7 @@ export function analyzeRuns(runs: Run[]): Map<string, Analysis> {
       ...detectContextLeaks(run),
       ...detectCostAnomaly(run, baselines.get(run.agent), metrics),
       ...detectLowConfidence(run),
+      ...detectRepeatedFailures(run),
     ].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.stepIndex - b.stepIndex);
 
     const issuesByStep = new Map<number, Issue[]>();

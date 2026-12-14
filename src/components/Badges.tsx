@@ -12,6 +12,7 @@ const ICON: Record<IssueKind, string> = {
   context_leak: '⚑',
   cost_anomaly: '$',
   low_confidence: '?',
+  repeated_failure: '✕',
 };
 
 export function IssueIcon({ kind }: { kind: IssueKind }) {

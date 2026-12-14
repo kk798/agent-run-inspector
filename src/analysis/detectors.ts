@@ -86,6 +86,8 @@ export function detectSchemaErrors(run: Run): Issue[] {
   const issues: Issue[] = [];
   for (const step of run.steps) {
     if (step.kind !== 'tool_call' || !step.tool) continue;
+    // Imported sessions call real tools (Bash, Read, ...) this demo has no contract for: skip, don't flag.
+    if (!TOOLS[step.tool] && run.source === 'claude-code') continue;
     const errors = validateArgs(TOOLS[step.tool], step.args);
     if (errors.length === 0) continue;
     issues.push({
@@ -151,6 +153,9 @@ const matchesLeak = (text: string) => LEAK_PATTERNS.some((re) => re.test(text));
  * when the agent's own reasoning or edits then refer to the hint, i.e. the agent acted on it.
  */
 export function detectContextLeaks(run: Run): Issue[] {
+  // Keyword matching is tuned for the eval harness that produced the synthetic runs. On real Claude Code sessions it
+  // fires on ordinary conversation ("rubric-based grading"), so it is not applied to imported sessions.
+  if (run.source === 'claude-code') return [];
   const sources: Array<{ where: string; stepIndex: number }> = [];
   for (const doc of run.context) {
     if (matchesLeak(doc.content)) sources.push({ where: `context document ${doc.name}`, stepIndex: 0 });
@@ -183,24 +188,32 @@ export function detectContextLeaks(run: Run): Issue[] {
 // ---------- metrics & cost ----------
 
 export function computeMetrics(run: Run): RunMetrics {
-  const price = PRICING[run.model];
   let tokensIn = 0;
   let tokensOut = 0;
   let toolCalls = 0;
+  let recordedCost = 0;
+  let hasRecordedCost = false;
   for (const s of run.steps) {
     if (MODEL_KINDS.has(s.kind)) {
       tokensIn += s.tokensIn;
       tokensOut += s.tokensOut;
     }
+    if (typeof s.costUsd === 'number') {
+      recordedCost += s.costUsd;
+      hasRecordedCost = true;
+    }
     if (s.kind === 'tool_call') toolCalls++;
   }
+  // Imported runs carry a per-call cost estimate (cache reads and writes are priced differently from fresh input);
+  // synthetic runs are priced from their token totals.
+  const price = PRICING[run.model] ?? { input: 0, output: 0 };
   const last = run.steps[run.steps.length - 1];
   return {
     steps: run.steps.length,
     toolCalls,
     tokensIn,
     tokensOut,
-    costUsd: (tokensIn * price.input + tokensOut * price.output) / 1_000_000,
+    costUsd: hasRecordedCost ? recordedCost : (tokensIn * price.input + tokensOut * price.output) / 1_000_000,
     durationMs: last ? last.t : 0,
   };
 }
@@ -277,4 +290,41 @@ export function detectLowConfidence(run: Run): Issue[] {
       detail: s.text,
       stepIndex: s.index,
     }));
+}
+
+// ---------- repeated failures ----------
+
+/** Identical tool calls that failed this many times count as "retrying without changing anything". */
+export const REPEATED_FAILURE_MIN = 2;
+
+/**
+ * The same call (tool + identical arguments) failing again and again, even with other steps in between. This is the
+ * classic "re-run the failing command and hope" pattern: unlike a loop it need not be consecutive, and it only
+ * counts calls whose paired result was an error.
+ */
+export function detectRepeatedFailures(run: Run): Issue[] {
+  const failedCallIds = new Set(run.steps.filter((s) => s.kind === 'error' && s.callId).map((s) => s.callId));
+  const groups = new Map<string, Step[]>();
+  for (const step of run.steps) {
+    if (step.kind !== 'tool_call' || !step.callId || !failedCallIds.has(step.callId)) continue;
+    const sig = callSignature(step.tool ?? '', step.args);
+    const list = groups.get(sig) ?? [];
+    list.push(step);
+    groups.set(sig, list);
+  }
+  const issues: Issue[] = [];
+  for (const [sig, calls] of groups) {
+    if (calls.length < REPEATED_FAILURE_MIN) continue;
+    const first = calls[0] as Step;
+    const second = calls[1] as Step;
+    issues.push({
+      id: `${run.id}:retry:${first.index}`,
+      kind: 'repeated_failure',
+      severity: calls.length >= 4 ? 'high' : 'medium',
+      title: `${first.tool} failed ${calls.length}× with the same arguments`,
+      detail: `Steps ${calls.map((s) => s.index).join(', ')} retry ${sig} and fail each time; nothing changed between attempts.`,
+      stepIndex: second.index,
+    });
+  }
+  return issues;
 }
