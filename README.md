@@ -151,3 +151,7 @@ tool call and tool result on the timeline, plus tokens and an estimated cost.
 3. Diff view for `edit_file` steps, and replaying a run from any step with different context.
 4. Shared reviews (a small API plus an audit log) and reviewer assignment.
 5. An LLM-judge detector alongside the deterministic ones, with its disagreements surfaced for review.
+
+## License
+
+[MIT](LICENSE) © 2026 Khushali Bhalani
