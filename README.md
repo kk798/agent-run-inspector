@@ -2,6 +2,8 @@
 
 **Find, inspect, debug and approve AI agent runs, including runs with thousands of steps.**
 
+**[▶ Live demo](https://kk798.github.io/agent-run-inspector/)**: runs entirely in your browser; imported sessions never leave your machine.
+
 ![Agent Run Inspector: a run flagged for acting on leaked evaluation details](docs/screenshot.png)
 
 An agent's harness can say a run "succeeded" while the agent looped, called a tool with invented arguments, cited
